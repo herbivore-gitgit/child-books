@@ -1,0 +1,166 @@
+rules_version = '2';
+
+// 아이의 책방 Firestore 보안 규칙 (PRD 7·9장)
+// - 기본 deny-all
+// - /users/{uid}: 본인만. 가족 연결(familyId)은 서버만 바꿀 수 있음
+// - /families/{familyId}/**: memberIds에 포함된 구성원만
+// - Family 문서·초대·사용량은 서버(Admin SDK)만 씀
+// 분류 목록은 shared/constants.ts와 같은 값을 유지하세요.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── 공통 ──
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isSelf(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+    function isMember(familyId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds;
+    }
+    function isStr(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+    function isIntIn(v, min, max) {
+      return v is int && v >= min && v <= max;
+    }
+    function ageGroups() {
+      return ['0-3세', '4-5세', '6-7세', '8-9세', '10-12세'];
+    }
+    function categories() {
+      return ['인문', '과학', '철학', '문학', '역사·사회', '예술', '자연·생태',
+              '마음·감정', '수학·논리', '생활·습관', '경제·진로', '전래·신화'];
+    }
+    function interestOptions() {
+      return ['생각·질문', '우주·원리', '동물·생태', '사람·역사', '이야기·모험',
+              '미술·음악', '마음·관계', '수학·퍼즐'];
+    }
+    function isId(v) {
+      return v is string && v.matches('^[A-Za-z0-9_-]{1,64}$');
+    }
+    // 생성: 작성자 = 본인, 타임스탬프 = 서버 시각
+    function createdNow(d) {
+      return d.createdBy == request.auth.uid
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+    // 수정: 작성자·생성 시각은 그대로, 수정 시각 = 서버 시각
+    function updatedNow(d, old) {
+      return !d.diff(old).affectedKeys().hasAny(['createdBy', 'createdAt'])
+        && d.updatedAt == request.time;
+    }
+
+    // ── 사용자 ──
+    match /users/{userId} {
+      allow read: if isSelf(userId);
+      // 생성·가족 연결은 서버가 합니다. 클라이언트는 표시 이름과 활성 아이만 바꿀 수 있습니다.
+      allow update: if isSelf(userId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['displayName', 'activeChildId', 'updatedAt'])
+        && isStr(request.resource.data.displayName, 1, 80)
+        && (request.resource.data.activeChildId == null || isId(request.resource.data.activeChildId))
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // ── 사용량(서버 전용 쓰기) ──
+    match /usage/{userId}/days/{day} {
+      allow read: if isSelf(userId);
+    }
+
+    // ── 가족 ──
+    match /families/{familyId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      // 초대: 서버만 접근 (규칙 없음 = 거부)
+
+      // ── 아이 프로필 ──
+      function validChild(d) {
+        return d.keys().hasOnly(['createdBy', 'name', 'birthYear', 'ageGroupOverride', 'interests',
+                                 'dailyGoalMinutes', 'createdAt', 'updatedAt'])
+          && d.keys().hasAll(['createdBy', 'name', 'birthYear', 'ageGroupOverride', 'interests',
+                              'dailyGoalMinutes', 'createdAt', 'updatedAt'])
+          && isStr(d.name, 1, 40)
+          && isIntIn(d.birthYear, request.time.year() - 12, request.time.year())
+          && (d.ageGroupOverride == null || d.ageGroupOverride in ageGroups())
+          && d.interests is list && d.interests.size() <= 5
+          && d.interests.toSet().size() == d.interests.size()
+          && d.interests.hasOnly(interestOptions())
+          && isIntIn(d.dailyGoalMinutes, 5, 180);
+      }
+
+      match /children/{childId} {
+        allow read, delete: if isMember(familyId);
+        allow create: if isMember(familyId) && isId(childId)
+          && validChild(request.resource.data) && createdNow(request.resource.data);
+        allow update: if isMember(familyId)
+          && validChild(request.resource.data) && updatedNow(request.resource.data, resource.data);
+      }
+
+      // ── 독서 기록 ──
+      function validLog(d) {
+        return d.keys().hasOnly(['createdBy', 'childId', 'bookId', 'bookTitle', 'author', 'language',
+                                 'category', 'ageGroup', 'readDate', 'readingMinutes', 'rating', 'memo',
+                                 'isFavorite', 'createdAt', 'updatedAt'])
+          && d.keys().hasAll(['createdBy', 'childId', 'bookId', 'bookTitle', 'author', 'language',
+                              'category', 'ageGroup', 'readDate', 'readingMinutes', 'rating', 'memo',
+                              'isFavorite', 'createdAt', 'updatedAt'])
+          && isId(d.childId)
+          && (d.childId == 'default'
+              || exists(/databases/$(database)/documents/families/$(familyId)/children/$(d.childId)))
+          && isStr(d.bookId, 1, 128)
+          && isStr(d.bookTitle, 1, 120)
+          && isStr(d.author, 1, 80)
+          && d.language in ['ko', 'en']
+          && d.category in categories()
+          // 공동 기록은 연령대 없음(null) 허용, 개별 기록은 연령대 필수
+          && (d.ageGroup in ageGroups() || (d.childId == 'default' && d.ageGroup == null))
+          && d.readDate is string && d.readDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && isIntIn(d.readingMinutes, 1, 600)
+          && isIntIn(d.rating, 1, 5)
+          && isStr(d.memo, 0, 500)
+          && d.isFavorite is bool;
+      }
+
+      match /readingLogs/{logId} {
+        allow read, delete: if isMember(familyId);
+        allow create: if isMember(familyId)
+          && validLog(request.resource.data) && createdNow(request.resource.data);
+        allow update: if isMember(familyId)
+          && validLog(request.resource.data) && updatedNow(request.resource.data, resource.data);
+      }
+
+      // ── 직접 추가한 추천 도서 ──
+      function validBook(d) {
+        return d.keys().hasOnly(['createdBy', 'title', 'author', 'language', 'category', 'ageGroup',
+                                 'summary', 'ageReason', 'discussionQuestion1', 'discussionQuestion2',
+                                 'estimatedMinutes', 'source', 'isbn', 'createdAt', 'updatedAt'])
+          && d.keys().hasAll(['createdBy', 'title', 'author', 'language', 'category', 'ageGroup',
+                              'summary', 'ageReason', 'discussionQuestion1', 'discussionQuestion2',
+                              'estimatedMinutes', 'source', 'createdAt', 'updatedAt'])
+          && isStr(d.title, 1, 120)
+          && isStr(d.author, 1, 80)
+          && d.language in ['ko', 'en']
+          && d.category in categories()
+          && d.ageGroup in ageGroups()
+          && isStr(d.summary, 1, 400)
+          && isStr(d.ageReason, 0, 300)
+          && isStr(d.discussionQuestion1, 0, 200)
+          && isStr(d.discussionQuestion2, 0, 200)
+          && isIntIn(d.estimatedMinutes, 1, 180)
+          && d.source in ['parent', 'ai']
+          && (!('isbn' in d) || d.isbn == null || isStr(d.isbn, 10, 17));
+      }
+
+      match /customBooks/{bookId} {
+        allow read, delete: if isMember(familyId);
+        allow create: if isMember(familyId)
+          && validBook(request.resource.data) && createdNow(request.resource.data);
+        allow update: if isMember(familyId)
+          && validBook(request.resource.data) && updatedNow(request.resource.data, resource.data);
+      }
+    }
+  }
+}

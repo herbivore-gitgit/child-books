@@ -1,0 +1,85 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-night: #0b1120;
+  --color-header: #0d1528;
+  --color-surface: #131c31;
+  --color-line: #263554;
+  --color-field-line: #2c3d61;
+  --color-ink: #f4f1ea;
+  --color-body: #b4c2d9;
+  --color-muted: #8798b5;
+  --color-primary: #1f7a68;
+  --color-primary-hover: #27907b;
+
+  --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
+  --font-editorial: 'Gowun Batang', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply min-h-dvh bg-night font-sans text-body antialiased;
+    background-image:
+      radial-gradient(1px 1px at 12% 18%, rgb(244 241 234 / 0.35), transparent),
+      radial-gradient(1px 1px at 78% 12%, rgb(244 241 234 / 0.25), transparent),
+      radial-gradient(1px 1px at 42% 64%, rgb(244 241 234 / 0.2), transparent),
+      radial-gradient(1px 1px at 88% 72%, rgb(244 241 234 / 0.25), transparent),
+      radial-gradient(600px 400px at 85% -10%, rgb(56 189 248 / 0.08), transparent),
+      radial-gradient(500px 360px at 0% 30%, rgb(251 191 36 / 0.05), transparent),
+      radial-gradient(700px 500px at 50% 110%, rgb(99 102 241 / 0.08), transparent);
+    background-attachment: fixed;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-ink;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-emerald-400;
+  }
+}
+
+@utility card {
+  @apply rounded-2xl border border-line bg-surface;
+}
+@utility field {
+  @apply w-full rounded-xl border border-field-line bg-night px-3 py-2.5 text-ink placeholder:text-muted focus:border-emerald-400 focus:outline-none;
+}
+@utility label {
+  @apply mb-1.5 block text-sm font-medium text-body;
+}
+@utility btn {
+  @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-primary text-white hover:bg-primary-hover;
+}
+@utility btn-ghost {
+  @apply btn border border-line text-body hover:bg-white/5 hover:text-ink;
+}
+@utility btn-danger {
+  @apply btn border border-rose-400/40 text-rose-300 hover:bg-rose-400/10;
+}
+@utility chip {
+  @apply inline-flex min-h-10 shrink-0 items-center rounded-xl border px-3 text-sm whitespace-nowrap transition-colors;
+}
+@utility chip-on {
+  @apply chip border-amber-400/70 bg-amber-400/10 text-amber-300;
+}
+@utility chip-off {
+  @apply chip border-line text-body hover:border-field-line hover:text-ink;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
