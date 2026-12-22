@@ -68,7 +68,7 @@ export function DailyPage({ onEdit }: { onEdit: (log: LogWithMeta | null, date?:
   const today = todayKey();
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section aria-labelledby="calendar-title" className="card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1">
@@ -100,7 +100,7 @@ export function DailyPage({ onEdit }: { onEdit: (log: LogWithMeta | null, date?:
         </p>
 
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="이달 독서(한글/영어)" value={`${stats.ko}권/${stats.en}권`} />
+          <Stat label="이달 한글/영어" value={`${stats.ko}권/${stats.en}권`} />
           <Stat label="독서 일수" value={`${stats.days}일`} />
           <Stat label="총 독서 시간" value={`${stats.minutes}분`} />
           {stats.goal !== null ? (

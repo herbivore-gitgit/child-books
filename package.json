@@ -13,8 +13,9 @@
     "start": "NODE_ENV=production tsx server.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json",
     "emulators": "firebase emulators:start --only auth,firestore",
-    "test:rules": "firebase emulators:exec --only firestore \"vitest run tests\"",
-    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes"
+    "test:rules": "firebase emulators:exec --only firestore --project demo-kids-bookshelf \"vitest run tests\"",
+    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
+    "emulators:demo": "firebase emulators:start --only auth,firestore --project demo-kids-bookshelf"
   },
   "dependencies": {
     "@google/genai": "^1.20.0",

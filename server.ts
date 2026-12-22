@@ -1,3 +1,4 @@
+import './server/env';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -8,13 +9,6 @@ import { familyRouter } from './server/family';
 import { lookupBook, lookupInputSchema } from './server/lookupBook';
 import { consumeDailyQuota, ipBurstLimit } from './server/rateLimit';
 import type { LookupBookResponse } from './shared/types';
-
-// .env 파일이 있으면 읽습니다(Node 22 내장). 배포 환경에서는 환경변수를 직접 주입하세요.
-try {
-  process.loadEnvFile?.();
-} catch {
-  /* .env 없음 */
-}
 
 const isProd = process.env.NODE_ENV === 'production';
 const port = Number(process.env.PORT ?? 3000);

@@ -24,8 +24,12 @@ export async function api<T>(path: string, options: { method?: string; body?: un
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
+      signal: AbortSignal.timeout(20_000),
     });
-  } catch {
+  } catch (e) {
+    if ((e as Error)?.name === 'TimeoutError') {
+      throw new ApiError(0, '서버가 응답하지 않아요. 잠시 후 다시 시도해 주세요.');
+    }
     throw new ApiError(0, '인터넷 연결을 확인해 주세요.');
   }
 
