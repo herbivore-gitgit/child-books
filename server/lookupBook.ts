@@ -67,7 +67,7 @@ async function fetchJson(url: string): Promise<unknown> {
 }
 
 // ── 국립중앙도서관 ISBN 서지정보 API ──
-// https://www.nl.go.kr/seoji/ (응답 필드: TITLE, AUTHOR, PUBLISHER, EA_ISBN, SUBJECT)
+// https://www.nl.go.kr/seoji/ (응답 필드: TITLE, AUTHOR, PUBLISHER, EA_ISBN, KDC, SUBJECT)
 
 const nlkResponseSchema = z.object({
   docs: z
@@ -78,6 +78,7 @@ const nlkResponseSchema = z.object({
           AUTHOR: z.string().optional(),
           PUBLISHER: z.string().optional(),
           EA_ISBN: z.string().optional(),
+          KDC: z.string().optional(),
           SUBJECT: z.string().optional(),
         })
         .passthrough(),
@@ -106,7 +107,8 @@ async function searchNlk(title: string, author?: string): Promise<Candidate[]> {
         author: cleanAuthor(d.AUTHOR ?? '') || '지은이 미상',
         publisher: (d.PUBLISHER ?? '').trim().slice(0, 80),
         isbn: d.EA_ISBN?.trim() || null,
-        kdc: d.SUBJECT?.trim() || null,
+        // KDC(한국십진분류)를 우선 쓰고, 없으면 주제(SUBJECT)를 씁니다.
+        kdc: d.KDC?.trim() || d.SUBJECT?.trim() || null,
         language: detectLanguage(t),
         source: 'nlk' as const,
       };
